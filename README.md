@@ -12,21 +12,25 @@ node main.ts in.json out.json   # explicit paths
 ```
 
 Node.js 22+, no dependencies, no network. Deterministic: the same input always
-produces the same bytes. Runs in ~0.3 s per snapshot (cap is 2 s).
+produces the same bytes. Runs in ~0.3 s per snapshot (cap is 2 s). Under the
+grader it reads the mounted `/input` and `/output`; under the grader's process
+driver it honors `MAKEFUN_INPUT_DIR` / `MAKEFUN_OUTPUT_DIR` instead.
 
 ## Method
 
 Fitted offline on the kit's 12 public practice snapshots and validated with
-leave-one-snapshot-out cross-validation: **12/12 practice snapshots pass at the
-0.4 bar** (dev phase: 13/13 cases pass, 100/100 points, including the brief's
-example).
+leave-one-snapshot-out cross-validation: **11/12 practice snapshots pass at the
+0.4 bar out of sample** (the one miss, p06, scores 0.311), and the final model
+fitted on all 12 passes **12/12** (dev phase target: 13/13 cases, 100/100 points,
+including the brief's example).
 
 1. **Week-kind gate.** The platform's drift is measured from the log-slope of
    total daily visits (all games, and established games with ≥ 25,000 visits).
    In the practice data every no-breakout week had platform slope < 0.01 **and**
-   established slope < −0.005, while every breakout week had platform slope
-   ≥ 0.017. A week that looks dead on both gets an empty list — the only
-   passing answer when nothing breaks out.
+   established slope < −0.005 (p10–p12: platform −0.003 to +0.003, established
+   −0.018 to −0.011), while every breakout week had platform slope ≥ 0.017. A
+   week that looks dead on both gets an empty list — the only passing answer
+   when nothing breaks out.
 2. **Per-game forecaster.** A gradient-boosted regression (500 depth-3 trees,
    scikit-learn `HistGradientBoostingRegressor`, learning rate 0.04) predicts
    log1p of each game's average daily visits over the 30 days after the
@@ -35,11 +39,14 @@ example).
    growth ratios, distance to the 100,000 bar (required rate vs recent rate),
    favorites share, session length, age, spike/noise shape, and the two
    week-drift features. The fitted trees ship in `weights.json` (baseline +
-   flat per-tree node arrays, one JSON line).
+   flat per-tree node arrays, one JSON line). The exported trees were checked
+   against scikit-learn's own predictions on 200 training rows: max
+   difference 0.00.
 3. **Selection.** Predicted 30-day total = visits + 30 × expm1(predicted log
    rate). Games with a predicted total ≥ 55,000 are ranked by predicted total
    and the top 10 are listed. The 55,000 cutoff sits in the middle of the
-   50k–60k plateau that passed 12/12 in validation.
+   50k–70k plateau that passed 12/12 in validation (mean practice score 0.741,
+   worst week 0.559 at 55,000).
 
 ## Why this works
 
